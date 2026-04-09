@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Salary Slip Generator - DA2</title>
+<style>
+  /* --- High Contrast Retro Yellow & Black Palette --- */
+  :root {
+      --bg-color: #050505;       /* Very dark grey/black background */
+      --term-bg: #000000;        /* Pure black terminal background */
+      --text-main: #eab308;      /* Classic Terminal Yellow */
+      --text-muted: #854d0e;     /* Darker muted yellow for borders/inactive */
+      --accent: #fef08a;         /* Bright yellow for prompts/headers */
+      --mac-red: #ff5f56;
+      --mac-yellow: #ffbd2e;
+      --mac-green: #27c93f;
+      --ok-color: #facc15;       /* Standard yellow for OK */
+      --err-color: #ef4444;      /* Keep errors red for visibility */
+      --info-color: #fde047;     /* Light yellow for info */
+      --demo-btn-bg: #2563eb;    /* Bright blue for the demo button */
+      --demo-btn-hover: #1d4ed8; 
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+  }
+
+  /* --- Header Styling --- */
+  .header { text-align: center; margin-bottom: 20px; }
+  .header h1 {
+      color: var(--accent);
+      letter-spacing: 3px;
+      margin: 0;
+      font-size: 2em;
+      text-transform: uppercase;
+      text-shadow: 0 0 8px rgba(254, 240, 138, 0.4);
+  }
+  .header p { color: var(--text-muted); font-size: 0.9em; margin-top: 5px; font-family: monospace; }
+
+  /* --- Terminal Window Styling --- */
+  .terminal-window {
+      width: 90%;
+      max-width: 850px;
+      height: 600px;
+      background-color: var(--term-bg);
+      border: 1px solid var(--text-muted);
+      border-radius: 12px;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.8), 0 0 20px rgba(234, 179, 8, 0.1);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+  }
+
+  /* Mac Title Bar */
+  .title-bar {
+      background-color: #111111;
+      padding: 12px 15px;
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+      border-bottom: 1px solid var(--text-muted);
+  }
+  .mac-btns { display: flex; gap: 8px; }
+  .mac-btn { width: 14px; height: 14px; border-radius: 50%; }
+  .close { background-color: var(--mac-red); }
+  .minimize { background-color: var(--mac-yellow); }
+  .maximize { background-color: var(--mac-green); }
+  .title-text {
+      flex-grow: 1;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.9em;
+      font-family: monospace;
+      margin-right: 60px;
+  }
+
+  /* Console Content Area */
+  #console-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: var(--term-bg);
+      overflow: hidden;
+  }
+
+  /* Output Stream */
+  #output {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 25px 0px 25px;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      line-height: 1.5;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 15px;
+      color: var(--text-main);
+  }
+  
+  /* Scrollbar */
+  #output::-webkit-scrollbar { width: 8px; }
+  #output::-webkit-scrollbar-track { background: var(--term-bg); }
+  #output::-webkit-scrollbar-thumb { background: var(--text-muted); border-radius: 4px; }
+
+  /* Syntax Highlighting Classes */
+  .ok-line   { color: var(--ok-color); }
+  .err-line  { color: var(--err-color); text-shadow: 0 0 5px rgba(239, 68, 68, 0.6); }
+  .info-line { color: var(--info-color); }
+
+  /* Seamless Input Row */
+  #input-row {
+      display: flex;
+      align-items: center;
+      padding: 10px 25px 20px 25px;
+      background: transparent;
+      flex-shrink: 0;
+      gap: 10px;
+  }
+  
+  #prompt-label { 
+      color: var(--accent); 
+      font-family: 'Courier New', Courier, monospace; 
+      font-weight: bold;
+      font-size: 16px; 
+  }
+
+  #user-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text-main);
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 16px;
+  }
+  #user-input::placeholder { color: #52525b; }
+
+  /* Buttons */
+  button {
+      font-family: monospace;
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: all 0.2s ease;
+      letter-spacing: 1px;
+  }
+  
+  #send-btn {
+      background: transparent;
+      border: 1px solid var(--text-main);
+      color: var(--text-main);
+  }
+  #send-btn:hover:not(:disabled) { background: rgba(234, 179, 8, 0.2); }
+  #send-btn:disabled { opacity: 0.3; cursor: not-allowed; border-color: var(--text-muted); color: var(--text-muted); }
+
+  #demo-btn {
+      background: var(--demo-btn-bg);
+      border: 1px solid var(--demo-btn-bg);
+      color: #ffffff;
+  }
+  #demo-btn:hover:not(:disabled) { background: var(--demo-btn-hover); border-color: var(--demo-btn-hover); box-shadow: 0 0 10px rgba(37, 99, 235, 0.5); }
+  #demo-btn:disabled { opacity: 0.5; cursor: not-allowed; background: #3f3f46; border-color: #3f3f46; }
+
+  /* Loading State */
+  #loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: var(--accent);
+      font-family: monospace;
+      font-size: 1.2em;
+      animation: pulse 1.5s infinite;
+  }
+
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+</style>
+</head>
+<body>
+
+<div class="header">
+    <h1>Salary Slip Generator</h1>
+    <p>Running via WebAssembly (Emscripten) | C++ OOP Project</p>
+</div>
+
+<div class="terminal-window">
+    <div class="title-bar">
+        <div class="mac-btns">
+            <div class="mac-btn close"></div>
+            <div class="mac-btn minimize"></div>
+            <div class="mac-btn maximize"></div>
+        </div>
+        <div class="title-text">main.exe (wasm-terminal)</div>
+    </div>
+
+    <div id="console-wrap">
+        <div id="loading">Initializing C++ WebAssembly Engine...</div>
+        <div id="output" style="display:none"></div>
+        
+        <div id="input-row" style="display:none">
+            <span id="prompt-label">&#10095;</span>
+            <input id="user-input" type="text" placeholder="Type here and press Enter..." autocomplete="off" disabled />
+            <button id="send-btn" disabled>ENTER</button>
+            <button id="demo-btn" disabled>RUN DEMO</button>
+        </div>
+    </div>
+</div>
+
+<script>
+"use strict";
+
+const outputEl  = document.getElementById('output');
+const inputEl   = document.getElementById('user-input');
+const sendBtn   = document.getElementById('send-btn');
+const demoBtn   = document.getElementById('demo-btn');
+const loadingEl = document.getElementById('loading');
+const inputRow  = document.getElementById('input-row');
+
+let terminalBuffer = ''; 
+
+// The sequence of commands the demo will automatically type and execute
+const demoMacro = [
+    "1", "EMP101", "Alice Smith", "45000", "12",  // Add Alice
+    "1", "EMP102", "Bob Jones", "65000", "5",     // Add Bob
+    "3", "EMP101",                                // Generate Alice's Payslip
+    "4",                                          // Show Total Payout
+    "5"                                           // Show Highest Paid
+];
+
+function renderOutput() {
+  const lines = terminalBuffer.split('\n');
+  outputEl.innerHTML = '';
+
+  lines.forEach((line, i) => {
+    const span = document.createElement('span');
+    if      (line.includes('[OK]'))    span.className = 'ok-line';
+    else if (line.includes('[ERROR]')) span.className = 'err-line';
+    else if (line.includes('[INFO]') || line.includes('[REPORT]')) span.className = 'info-line';
+    
+    span.textContent = line;
+    outputEl.appendChild(span);
+    
+    if (i < lines.length - 1) outputEl.appendChild(document.createElement('br'));
+  });
+
+  outputEl.scrollTop = outputEl.scrollHeight;
+}
+
+function sendLine() {
+  const val = inputEl.value;
+  inputEl.value = '';
+  try {
+    Module.ccall('processInput', null, ['string'], [val]);
+  } catch(e) {
+    terminalBuffer += '\n  [JS ERROR] ' + e.message + '\n';
+    renderOutput();
+  }
+}
+
+// Demo function: Acts as a ghost typing on the keyboard
+async function executeDemo() {
+    inputEl.disabled = true;
+    sendBtn.disabled = true;
+    demoBtn.disabled = true;
+    
+    for (const command of demoMacro) {
+        inputEl.value = command; // Type the command
+        await new Promise(r => setTimeout(r, 600)); // Pause so the user can read it
+        sendLine(); // Press enter
+        await new Promise(r => setTimeout(r, 800)); // Pause to let C++ process and print
+    }
+    
+    inputEl.disabled = false;
+    sendBtn.disabled = false;
+    demoBtn.disabled = false;
+    inputEl.focus();
+}
+
+inputEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); sendLine(); }
+});
+sendBtn.addEventListener('click', sendLine);
+demoBtn.addEventListener('click', executeDemo);
+
+var Module = {
+  preRun: [function() {
+    FS.init(
+      function input() { return null; },
+      function output(char_code) {
+        terminalBuffer += String.fromCharCode(char_code);
+        renderOutput();
+      },
+      function error(char_code) {
+        terminalBuffer += String.fromCharCode(char_code);
+        renderOutput();
+      }
+    );
+  }],
+
+  onRuntimeInitialized: function() {
+    loadingEl.style.display = 'none';
+    outputEl.style.display  = 'block';
+    inputRow.style.display  = 'flex';
+    inputEl.disabled  = false;
+    sendBtn.disabled  = false;
+    demoBtn.disabled  = false;
+    inputEl.focus();
+    try {
+      Module.ccall('init', null, [], []);
+    } catch(e) {
+      terminalBuffer += '  [INIT ERROR] ' + e.message + '\n';
+      renderOutput();
+    }
+  }
+};
+</script>
+
+<script src="payroll.js"></script>
+
+</body>
+</html>
